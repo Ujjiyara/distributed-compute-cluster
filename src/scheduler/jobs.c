@@ -253,6 +253,11 @@ int jobs_cancel(job_t *job, const char *by_user, wbuf_t *reply)
     job_state_t from = job->state;
     char why[96];
 
+    // Tell the owner first: job_set_state() below cancels dependents, and
+    // their events must come after this one.
+    clients_event(job, "Job %u %s -> CANCELLED (requested by %s).",
+                  job->id, job_state_name(from), by_user);
+
     if (from == JOB_RUNNING) {
         worker_t *w = worker_find(job->worker_id);
         int sent = (w && w->conn.fd >= 0) &&
@@ -274,8 +279,6 @@ int jobs_cancel(job_t *job, const char *by_user, wbuf_t *reply)
         wbuf_printf(reply, "Job %u cancelled.", job->id);
     }
 
-    clients_event(job, "Job %u %s -> CANCELLED (requested by %s).",
-                  job->id, job_state_name(from), by_user);
     return 0;
 }
 
@@ -326,8 +329,8 @@ void jobs_on_finished(worker_t *w, const msg_job_finished_t *m)
 
     // A job that finished on its own just before our kill landed still counts.
     if (m->outcome == OUTCOME_COMPLETED) {
-        job_set_state(job, JOB_COMPLETED, "exit code 0");
         clients_event(job, "Job %u COMPLETED successfully.", job->id);
+        job_set_state(job, JOB_COMPLETED, "exit code 0");
         return;
     }
 
@@ -353,6 +356,6 @@ void jobs_on_finished(worker_t *w, const msg_job_finished_t *m)
     }
 
     const char *reason = job->reason[0] ? job->reason : "unknown failure";
-    job_set_state(job, JOB_FAILED, reason);
     clients_event(job, "Job %u FAILED. Reason: %s.", job->id, reason);
+    job_set_state(job, JOB_FAILED, reason);
 }

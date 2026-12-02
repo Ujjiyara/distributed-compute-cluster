@@ -331,8 +331,9 @@ void workers_rescue_jobs(worker_t *w) {
         job_set_state(job, JOB_LOST, "worker dead");
 
         if (job->attempt >= MAX_JOB_ATTEMPTS) {
-            job_set_state(job, JOB_FAILED_PERMANENT, "worker dead, no attempts left");
+            // before the state change, which cancels dependents and sends their events
             clients_event(job, "Job %u FAILED_PERMANENT after %u attempts.", job->id, job->attempt);
+            job_set_state(job, JOB_FAILED_PERMANENT, "worker dead, no attempts left");
         } else {
             // the event names the attempt that was lost, as in the spec's 4C example
             uint32_t lost_attempt = job->attempt++;

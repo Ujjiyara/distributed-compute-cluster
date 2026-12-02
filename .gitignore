@@ -1,0 +1,9 @@
+# build output
+build/
+/scheduler
+/worker
+/client
+
+# worker runtime data
+cache/
+cache_*/
